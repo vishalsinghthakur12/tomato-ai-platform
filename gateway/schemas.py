@@ -32,6 +32,8 @@ class ChatCompletionRequest(BaseModel):
 
     tool_choice: Optional[Union[str, dict]] = None
 
+    response_format: Optional[dict] = None
+
 
 # Represents one AI response choice
 class ChatChoice(BaseModel):

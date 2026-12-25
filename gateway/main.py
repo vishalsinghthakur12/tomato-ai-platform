@@ -1,7 +1,21 @@
-
 from fastapi import FastAPI
 
 from gateway.chat import router as chat_router
+from gateway.teams import router as teams_router
+
+from gateway.database import Base, engine
+
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(levelname)s:%(name)s: %(message)s",
+)
+
+
+# Create database tables if they do not exist.
+import gateway.models
+Base.metadata.create_all(bind=engine)
 
 
 app = FastAPI(
@@ -11,34 +25,28 @@ app = FastAPI(
 )
 
 
-# Home endpoint
 @app.get("/")
 async def home():
-
     return {
         "project": "Tomato AI Platform",
         "status": "running"
     }
 
 
-# Gateway health endpoint
 @app.get("/health")
 async def health():
-
     return {
         "status": "healthy",
         "service": "tomato-gateway"
     }
 
 
-# Register the chat API
 app.include_router(chat_router)
+app.include_router(teams_router)
 
 
-# Temporary development provider list
 @app.get("/api/eval/providers")
 async def get_providers():
-
     return {
-        "providers": ["development-mock"]
+        "providers": ["gemini", "groq"]
     }
