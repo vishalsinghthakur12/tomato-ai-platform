@@ -15,6 +15,8 @@ from gateway.refund_api import router as refunds_router
 from gateway.refund_agent_api import router as refund_agent_router
 from gateway.observability import router as observability_router
 from gateway.dashboard import router as dashboard_router
+from gateway.main import app
+
 
 app = FastAPI(
     title="Tomato AI Platform",

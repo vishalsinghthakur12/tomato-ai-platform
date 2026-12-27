@@ -9,7 +9,7 @@ Instead of connecting every application directly to an AI provider, teams can se
 ## Project links
 
 - **GitHub Repository:** https://github.com/vishalsinghthakur12/tomato-ai-platform
-- **Live API:**
+- **Live API:** https://tomato-ai-platform-bra7.onrender.com/
 - **API Documentation:** Add your verified Render URL followed by `/docs`.
 
 ## Key capabilities
