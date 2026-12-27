@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
+
 
 from gateway.chat import router as chat_router
 from gateway.teams import router as teams_router
@@ -35,12 +37,15 @@ app = FastAPI(
 )
 
 
-@app.get("/")
-async def home():
-    return {
-        "project": "Tomato AI Platform",
-        "status": "running"
-    }
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/dashboard")
+
+#async def home():
+ #   return {
+  #      "project": "Tomato AI Platform",
+   #     "status": "running"
+    #}
 
 
 @app.get("/health")
