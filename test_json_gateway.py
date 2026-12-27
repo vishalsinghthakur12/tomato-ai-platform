@@ -3,7 +3,11 @@ import requests
 BASE_URL = "http://127.0.0.1:8000"
 
 # Replace this with a real API key returned by POST /api/eval/team.
-API_KEY = "PASTE_YOUR_TEAM_API_KEY_HERE"
+load_dotenv()
+
+API_KEY = os.getenv("TOMATO_API_KEY")
+if not API_KEY:
+    raise RuntimeError("Missing TOMATO_API_KEY in .env")
 
 schema = {
     "type": "object",

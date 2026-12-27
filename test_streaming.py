@@ -3,7 +3,11 @@ import json
 
 URL = "http://127.0.0.1:8000/v1/chat/completions"
 
-API_KEY = "tomato_C3igdMbBdUT9hRrpr51pcNKAf1AiixQ6qQpGgJfG_xQ"
+load_dotenv()
+
+API_KEY = os.getenv("TOMATO_API_KEY")
+if not API_KEY:
+    raise RuntimeError("Missing TOMATO_API_KEY in .env")
 
 headers = {
     "Authorization": f"Bearer {API_KEY}",
