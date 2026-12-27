@@ -16,7 +16,9 @@ def stream_with_billing(
     provider_name,
     model_name,
     team_id,
-    requested_model=None
+    # CHANGED: Added missing comma after requested_model=None and aligned fallback_used to 4 spaces.
+    requested_model=None,
+    fallback_used=False
 ):
     """
     Converts provider events into OpenAI-compatible SSE chunks
@@ -104,29 +106,31 @@ def stream_with_billing(
                 Team.id == team_id
             ).first()
 
-            # Only record a bill when actual provider usage is known.
+            # CHANGED: Replaced the billing and trace block below to capture usage_cost and pass fallback_used.
+            usage_cost = 0.0
+
             if (
                 team is not None
-                and prompt_tokens is not None
-                and completion_tokens is not None
+                and (prompt_tokens or completion_tokens)
             ):
+                safe_prompt = prompt_tokens or 0
+                safe_completion = completion_tokens or 0
+
                 result = {
                     "provider": provider_name,
                     "model": model_name,
                     "usage": {
-                        "prompt_tokens": prompt_tokens,
-                        "completion_tokens": completion_tokens,
-                        "total_tokens": (
-                            prompt_tokens + completion_tokens
-                        )
+                        "prompt_tokens": safe_prompt,
+                        "completion_tokens": safe_completion,
+                        "total_tokens": safe_prompt + safe_completion
                     }
                 }
 
-                save_usage(
+                usage_cost = save_usage(
                     db=db,
                     team=team,
                     result=result
-                )
+                ) or 0.0
 
             elif not stream_failed:
                 logger.warning(
@@ -146,12 +150,14 @@ def stream_with_billing(
                 requested_model=requested_model,
                 provider=provider_name,
                 actual_model=model_name,
-                status_code=200 if not stream_failed else 502,
+                status_code=502 if stream_failed else 200,
                 prompt_tokens=prompt_tokens or 0,
                 completion_tokens=completion_tokens or 0,
+                cost_inr=usage_cost,
                 latency_ms=elapsed_ms,
-                fallback_used=False,
-                error_type="provider_stream_error" if stream_failed else None
+                cache_hit=False,
+                fallback_used=fallback_used,
+                error_type="StreamingError" if stream_failed else None
             )
 
         except Exception as error:

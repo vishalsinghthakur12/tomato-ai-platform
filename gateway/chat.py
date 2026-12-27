@@ -1,11 +1,11 @@
 import uuid
 import os
 import logging
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-import time
 
 from gateway.trace_service import record_request_trace
 from gateway.routing_policy import resolve_provider_order
@@ -57,15 +57,7 @@ PROVIDERS = {
 
 
 def get_provider_order(model: str):
-    """
-    Temporary default routing policy.
-
-    Later, this will read the policy assigned to each team:
-    cheapest, fastest, or best_quality.
-    """
-
     model = model.lower()
-    request_start = time.perf_counter()
 
     if model == "gemini" or model.startswith("gemini-"):
         return ["gemini", "groq"]
@@ -73,7 +65,6 @@ def get_provider_order(model: str):
     if model == "groq" or model.startswith("openai/"):
         return ["groq", "gemini"]
 
-    # Unknown models and auto use the temporary default policy.
     return ["gemini", "groq"]
 
 
@@ -88,7 +79,7 @@ def chat_completions(
         alias="X-Tomato-Chaos"
     )
 ):
-    # Enforce team RPM and spending limits.
+    request_start = time.perf_counter()
     check_team_limits(db, team)
 
     logger.info(
@@ -97,20 +88,55 @@ def chat_completions(
         team.name
     )
 
-    if request.stream:
-        # Convert Pydantic messages into ordinary dictionaries.
-        stream_messages = [
-            message.model_dump(exclude_none=True)
-            for message in request.messages
-        ]
+    messages = [
+        message.model_dump(exclude_none=True)
+        for message in request.messages
+    ]
 
-        # Select the first provider from your existing routing logic.
-        provider_order = get_provider_order(request.model)
+    blocked_topic = check_blocked_topics(
+        messages,
+        team.blocked_topics or []
+    )
+
+    if blocked_topic:
+        logger.warning(
+            "Request blocked for team_id=%s due to team policy",
+            team.id
+        )
+
+        raise HTTPException(
+            status_code=403,
+            detail="This request contains a topic restricted by your team policy."
+        )
+
+    messages = sanitize_messages(messages)
+
+    if request.stream:
+        stream_messages = messages
+
+        provider_order = resolve_provider_order(
+            model=request.model,
+            routing_policy=team.routing_policy
+        )
+
+        chaos_provider = None
+
+        if x_tomato_chaos and x_tomato_chaos.startswith("fail-provider="):
+            chaos_provider = (
+                x_tomato_chaos.split("=", 1)[1].strip().lower()
+            )
+
+        if chaos_provider in provider_order:
+            provider_order = [
+                provider
+                for provider in provider_order
+                if provider != chaos_provider
+            ]
 
         if not provider_order:
             raise HTTPException(
                 status_code=503,
-                detail="No provider is available."
+                detail="No healthy provider remains after chaos simulation."
             )
 
         provider_name = provider_order[0]
@@ -167,32 +193,6 @@ def chat_completions(
             detail="Tool calling is not implemented yet."
         )
 
-    messages = [
-        message.model_dump(exclude_none=True)
-        for message in request.messages
-    ]
-
-    # 1. Check the team's blocked topics.
-    blocked_topic = check_blocked_topics(
-        messages,
-        team.blocked_topics or []
-    )
-
-    if blocked_topic:
-        logger.warning(
-            "Request blocked for team_id=%s due to team policy",
-            team.id
-        )
-
-        raise HTTPException(
-            status_code=403,
-            detail="This request contains a topic restricted by your team policy."
-        )
-
-    # 2. Redact PII before sending messages to a provider.
-    messages = sanitize_messages(messages)
-
-    # Only cache simple, single-message requests.
     cache_eligible = (
         len(messages) == 1
         and messages[0].get("role") == "user"
@@ -207,7 +207,6 @@ def chat_completions(
         else ""
     )
 
-    # Avoid caching messages that contained detected PII.
     if any(
         marker in question
         for marker in [
@@ -239,6 +238,25 @@ def chat_completions(
                     team.id
                 )
 
+                elapsed_ms = (
+                    time.perf_counter() - request_start
+                ) * 1000
+
+                record_request_trace(
+                    db=db,
+                    team_id=team.id,
+                    requested_model=request.model,
+                    provider=cached.get("provider"),
+                    actual_model=cached.get("model"),
+                    status_code=200,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    cost_inr=0,
+                    latency_ms=elapsed_ms,
+                    cache_hit=True,
+                    fallback_used=False
+                )
+
                 return ChatCompletionResponse(
                     id=f"chatcmpl-cache-{uuid.uuid4().hex[:12]}",
                     model=cached["model"],
@@ -264,7 +282,6 @@ def chat_completions(
                 "Semantic cache lookup failed. Error type: %s",
                 type(error).__name__
             )
-            # Cache failure must not stop the AI request.
 
     provider_functions = {
         "gemini": ask_gemini,
@@ -298,15 +315,31 @@ def chat_completions(
             chaos_provider=chaos_provider
         )
 
-    except RuntimeError:
-        raise HTTPException(
-            status_code=503,
-            detail="All configured providers failed."
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        elapsed_ms = (
+            time.perf_counter() - request_start
+        ) * 1000
+
+        record_request_trace(
+            db=db,
+            team_id=team.id,
+            requested_model=request.model,
+            status_code=502,
+            latency_ms=elapsed_ms,
+            error_type=type(error).__name__
         )
+
+        raise HTTPException(
+            status_code=502,
+            detail="All available AI providers failed."
+        )
+
 
     provider = result["provider"]
 
-    # Validate structured JSON output when requested.
     if request.response_format:
         format_type = request.response_format.get("type")
 
@@ -337,8 +370,8 @@ def chat_completions(
                 detail="Unsupported response_format type."
             )
 
-    # Prevent supported PII patterns from being returned to the client.
     result["content"] = redact_pii(result["content"])
+
 
     if cache_eligible:
         try:

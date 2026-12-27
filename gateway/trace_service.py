@@ -1,9 +1,10 @@
-import uuid
+
 import logging
+import uuid
 
 from gateway.models import RequestTrace
 
-logger = logging.getLogger("tomato.tracing")
+logger = logging.getLogger(__name__)
 
 
 def record_request_trace(
@@ -21,11 +22,16 @@ def record_request_trace(
     fallback_used=False,
     error_type=None
 ):
+    """
+    Save one request trace.
+
+    This function deliberately does not store raw prompts,
+    customer messages, API keys, or model response text.
+    """
+
     try:
-        total_tokens = (
-            (prompt_tokens or 0)
-            + (completion_tokens or 0)
-        )
+        prompt_tokens = int(prompt_tokens or 0)
+        completion_tokens = int(completion_tokens or 0)
 
         trace = RequestTrace(
             request_id=f"tomato-{uuid.uuid4().hex}",
@@ -34,13 +40,13 @@ def record_request_trace(
             provider=provider,
             actual_model=actual_model,
             status_code=status_code,
-            prompt_tokens=prompt_tokens or 0,
-            completion_tokens=completion_tokens or 0,
-            total_tokens=total_tokens,
-            cost_inr=cost_inr or 0.0,
-            latency_ms=latency_ms or 0.0,
-            cache_hit=cache_hit,
-            fallback_used=fallback_used,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=prompt_tokens + completion_tokens,
+            cost_inr=float(cost_inr or 0),
+            latency_ms=float(latency_ms or 0),
+            cache_hit=bool(cache_hit),
+            fallback_used=bool(fallback_used),
             error_type=error_type
         )
 
@@ -51,9 +57,5 @@ def record_request_trace(
 
     except Exception:
         db.rollback()
-
-        logger.exception(
-            "Could not save request trace."
-        )
-
+        logger.exception("Unable to save request trace")
         return None

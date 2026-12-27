@@ -55,10 +55,10 @@ def get_summary(
     ).scalar() or 0
 
     latencies = [
-    row[0]
-    for row in db.query(RequestTrace.latency_ms).filter(
-        RequestTrace.team_id == team.id
-    ).all()
+        row[0]
+            for row in db.query(RequestTrace.latency_ms).filter(
+                RequestTrace.team_id == team.id
+        ).all()
 ]
 
     p50_latency = calculate_percentile(latencies, 50)
@@ -103,6 +103,8 @@ def get_summary(
         "successful_requests": successful_requests,
         "failed_requests": failed_requests,
         "average_latency_ms": round(float(average_latency), 2),
+        "p50_latency_ms": p50_latency,
+        "p95_latency_ms": p95_latency,
         "total_tokens": int(total_tokens or 0),
         "total_spend_inr": round(float(total_spend or 0), 6),
         "fallback_count": fallback_count,

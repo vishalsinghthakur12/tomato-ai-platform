@@ -1,9 +1,16 @@
 import requests
 import json
+import os
 
 BASE_URL = "http://127.0.0.1:8000"
 
-API_KEY = "tomato_C3igdMbBdUT9hRrpr51pcNKAf1AiixQ6qQpGgJfG_xQ"
+from dotenv import load_dotenv
+
+load_dotenv()
+
+API_KEY = os.getenv("TOMATO_API_KEY")
+if not API_KEY:
+    raise RuntimeError("Set TOMATO_API_KEY in .env before running test_evaluation.py")
 
 PROMPT_ID = 2  # Replace with your actual prompt ID.
 

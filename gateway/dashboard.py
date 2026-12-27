@@ -171,6 +171,16 @@ def dashboard():
     </div>
 
     <div class="card">
+        <div class="muted">Cache Hits</div>
+        <div class="metric" id="cacheHits">—</div>
+    </div>
+
+    <div class="card">
+        <div class="muted">Cache Misses</div>
+        <div class="metric" id="cacheMisses">—</div>
+    </div>
+
+    <div class="card">
         <div class="muted">Fallback Requests</div>
         <div class="metric" id="fallbackCount">—</div>
     </div>
@@ -230,7 +240,7 @@ function safe(value) {
         "<": "&lt;",
         ">": "&gt;",
         '"': "&quot;",
-        "'": "&#39;"
+        "'": "'"
     })[char]);
 }
 
@@ -290,7 +300,13 @@ async function loadDashboard() {
             money(summary.total_spend_inr);
 
         document.getElementById("cacheRate").textContent =
-            number(summary.cache_hit_rate) + "%";
+            number(summary.cache_hit_rate_percent) + "%";
+
+        document.getElementById("cacheHits").textContent =
+            number(summary.cache_hits);
+
+        document.getElementById("cacheMisses").textContent =
+            number(summary.cache_misses);
 
         document.getElementById("fallbackCount").textContent =
             number(summary.fallback_count);
@@ -304,7 +320,7 @@ async function loadDashboard() {
             ? providerItems.map(p => `
                 <tr>
                     <td>${safe(p.provider)}</td>
-                    <td>${number(p.request_count)}</td>
+                    <td>${number(p.requests)}</td>
                     <td>${number(p.average_latency_ms)} ms</td>
                     <td>${number(p.total_tokens)}</td>
                 </tr>
