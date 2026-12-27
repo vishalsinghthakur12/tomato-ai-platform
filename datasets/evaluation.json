@@ -1,0 +1,47 @@
+[
+    {
+      "id": 1,
+      "question": "What is machine learning?",
+      "expected_keywords": [
+        "data",
+        "learn",
+        "pattern"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "What is artificial intelligence?",
+      "expected_keywords": [
+        "machine",
+        "intelligence",
+        "task"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "What is Python programming?",
+      "expected_keywords": [
+        "programming",
+        "language",
+        "code"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "What is a database?",
+      "expected_keywords": [
+        "data",
+        "store",
+        "organize"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "What is an API?",
+      "expected_keywords": [
+        "application",
+        "interface",
+        "communicate"
+      ]
+    }
+  ]

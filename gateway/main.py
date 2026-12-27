@@ -4,6 +4,13 @@ from gateway.chat import router as chat_router
 from gateway.teams import router as teams_router
 
 from gateway.database import Base, engine
+from gateway.prompt_registry import router as prompt_router
+from gateway.evaluation import router as evaluation_router
+from gateway.refund_database import seed_orders
+from gateway.refund_api import router as refund_router
+from gateway.refund_agent_api import router as refund_agent_router
+from gateway.observability import router as observability_router
+from gateway.dashboard import router as dashboard_router
 
 import logging
 
@@ -16,6 +23,9 @@ logging.basicConfig(
 # Create database tables if they do not exist.
 import gateway.models
 Base.metadata.create_all(bind=engine)
+
+# Insert fictional orders if they do not already exist.
+seed_orders()
 
 
 app = FastAPI(
@@ -43,6 +53,12 @@ async def health():
 
 app.include_router(chat_router)
 app.include_router(teams_router)
+app.include_router(prompt_router)
+app.include_router(evaluation_router)
+app.include_router(refund_router)
+app.include_router(refund_agent_router)
+app.include_router(observability_router)
+app.include_router(dashboard_router)
 
 
 @app.get("/api/eval/providers")
